@@ -2,10 +2,11 @@
 
 # turboquant-mlx-full
 
-**The first complete MLX implementation of TurboQuant — model weights AND KV cache.**
+**MLX implementation of TurboQuant covering both model weights and the KV cache.**
 
-Run Qwen2.5-32B on a 16 GB MacBook Air.
+Designed to reduce memory footprint for 9B–32B models on 16 GB Apple Silicon Macs.
 
+[![CI](https://github.com/matt-k-wong/turboquant-mlx-full/actions/workflows/ci.yml/badge.svg)](https://github.com/matt-k-wong/turboquant-mlx-full/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://python.org)
 [![MLX](https://img.shields.io/badge/MLX-Apple%20Silicon-lightgrey.svg)](https://github.com/ml-explore/mlx)
@@ -20,7 +21,9 @@ Run Qwen2.5-32B on a 16 GB MacBook Air.
 Silicon via [MLX](https://github.com/ml-explore/mlx), covering **both** model weights
 and the KV cache. This is the first open-source project to implement both natively in MLX.
 
-### Memory impact on 16 GB MacBook Air
+### Estimated memory footprint on 16 GB Apple Silicon
+
+*(Measured M4 16 GB tok/s numbers for 9B and 14B are in the [Benchmarks](#benchmarks) section below; 27B/32B entries are theoretical weight + KV footprint estimates.)*
 
 | Model | Standard 4-bit mlx | TurboQuant (4-bit W + 3-bit KV) |
 |-------|-------------------|----------------------------------|
