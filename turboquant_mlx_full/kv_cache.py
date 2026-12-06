@@ -8,10 +8,12 @@ Memory savings on 16 GB MacBook Air (Qwen2.5-32B, n_layers=64, 8k context):
   TurboQuant 3-bit:       64 * 2 * 8192 * 8 * 128 * 0.375B ~= 0.4 GB
 
 Algorithm per tensor:
-  1. Randomised Hadamard along head_dim (seed = hash(layer, key/val, head))
-  2. Per-token std normalisation
-  3. Nearest Lloyd-Max centroid assignment
-  4. Pack to 3- or 4-bit
+  1. Per-channel key centering (for keys: subtract per-head channel mean
+     estimated on the first chunk and stored as a tiny [B, H, 1, D] fp16 bias)
+  2. Randomised Hadamard along head_dim (seed = hash(layer, key/val, head))
+  3. Per-token RMS normalisation
+  4. Nearest Lloyd-Max centroid assignment
+  5. Pack to 3- or 4-bit
 
 Interface: compatible with mlx-lm's KVCache (update_and_fetch, state, offset).
 """
@@ -55,6 +57,7 @@ class TurboQuantKVCache:
 
         self._k_quant: List[Tuple[np.ndarray, np.ndarray]] = []
         self._v_quant: List[Tuple[np.ndarray, np.ndarray]] = []
+        self._k_mean: Optional[np.ndarray] = None
         self._k_dq: Optional[mx.array] = None
         self._v_dq: Optional[mx.array] = None
         self.offset   = 0
@@ -73,6 +76,12 @@ class TurboQuantKVCache:
         """Quantise K or V tensor [B, H, T, D] to (packed_uint8, scales_fp32)."""
         x_f32 = np.array(x.astype(mx.float32))
         B, H, T, D = x_f32.shape
+
+        if is_key:
+            if self._k_mean is None:
+                self._k_mean = np.mean(x_f32, axis=2, keepdims=True).astype(np.float16)
+            x_f32 = x_f32 - self._k_mean.astype(np.float32)
+
         x_rot = x_f32.copy()
 
         for h in range(H):
@@ -82,8 +91,8 @@ class TurboQuantKVCache:
             mx.eval(x_rot_h)
             x_rot[:, h, :, :] = np.array(x_rot_h)
 
-        std   = np.maximum(np.std(x_rot, axis=-1, keepdims=True), 1e-8)
-        x_norm = x_rot / std
+        rms = np.maximum(np.sqrt(np.mean(x_rot ** 2, axis=-1, keepdims=True)), 1e-8)
+        x_norm = x_rot / rms
         centroids_np = get_lloyd_max_levels(self.kv_bits)
         diffs = x_norm[..., np.newaxis] - centroids_np
         codes = np.argmin(np.abs(diffs), axis=-1).astype(np.uint8)
@@ -96,7 +105,7 @@ class TurboQuantKVCache:
         else:
             packed_flat = pack_3bit(flat)
 
-        return packed_flat.reshape(B, H, T, -1).astype(np.uint8), std[:, :, :, 0].astype(np.float32)
+        return packed_flat.reshape(B, H, T, -1).astype(np.uint8), rms[:, :, :, 0].astype(np.float32)
 
     def _dequantize_kv(self, packed: np.ndarray, scales: np.ndarray,
                        is_key: bool, head_dim: int) -> mx.array:
@@ -120,6 +129,10 @@ class TurboQuantKVCache:
             x_back = inverse_randomised_hadamard(x_h, seed=seed, block_size=self._block_sz)
             mx.eval(x_back)
             x_out[:, h, :, :] = np.array(x_back)
+
+        if is_key and self._k_mean is not None:
+            x_out = x_out + self._k_mean.astype(np.float32)
+
         return mx.array(x_out.astype(np.float16))
 
     def update_and_fetch(
@@ -154,6 +167,7 @@ class TurboQuantKVCache:
         """Clear cache state (call between conversations)."""
         self._k_quant.clear()
         self._v_quant.clear()
+        self._k_mean = None
         self._k_dq = None
         self._v_dq = None
         self.offset = 0
@@ -174,16 +188,30 @@ def make_turboquant_cache(
         cache = make_turboquant_cache(model, kv_bits=3)
         # pass cache to tq_generate() or mlx_lm.generate(prompt_cache=cache)
     """
-    cfg = getattr(model, "config", None) or \
-          getattr(getattr(model, "model", None), "config", None)
+    cfg = (
+        getattr(model, "args", None)
+        or getattr(getattr(model, "model", None), "args", None)
+        or getattr(model, "config", None)
+        or getattr(getattr(model, "model", None), "config", None)
+    )
 
-    n_layers   = getattr(cfg, "num_hidden_layers",    None) or \
-                 getattr(cfg, "n_layers",              32)
-    n_kv_heads = getattr(cfg, "num_key_value_heads",  None) or \
-                 getattr(cfg, "num_attention_heads",   8)
-    head_dim   = None
+    layers = getattr(model, "layers", None) or getattr(
+        getattr(model, "model", None), "layers", None
+    )
+    n_layers = (
+        getattr(cfg, "num_hidden_layers", None)
+        or getattr(cfg, "n_layers", None)
+        or (len(layers) if layers else None)
+        or 32
+    )
+    n_kv_heads = (
+        getattr(cfg, "num_key_value_heads", None)
+        or getattr(cfg, "num_attention_heads", None)
+        or 8
+    )
+    head_dim = getattr(cfg, "head_dim", None) if cfg is not None else None
 
-    if cfg is not None:
+    if head_dim is None and cfg is not None:
         d_model = getattr(cfg, "hidden_size", None)
         n_heads = getattr(cfg, "num_attention_heads", None)
         if d_model and n_heads:

@@ -138,6 +138,14 @@ python scripts/eval_perplexity.py \
     --dataset path/to/corpus.txt
 ```
 
+Measured on Apple M4 (`mlx-community/Qwen2.5-1.5B-Instruct-4bit`, sliding-window `512` / stride `256`, `2,047` scored tokens on a local technical markdown corpus):
+
+| Configuration | Perplexity | Δ PPL vs Baseline | Mean NLL (nats) | Bits/Token | Peak Mem (GB) |
+|---|---:|---:|---:|---:|---:|
+| Standard MLX (baseline) | 17.4496 | — | 2.8593 | 4.1251 | 1.60 |
+| TurboQuant (TQ 4-bit KV) | 18.0189 | +0.5693 (+3.26%) | 2.8914 | 4.1714 | 1.51 |
+| TurboQuant (TQ 3-bit KV) | 18.8354 | +1.3858 (+7.94%) | 2.9357 | 4.2354 | 1.51 |
+
 ---
 
 ## Supported models
@@ -155,7 +163,8 @@ python scripts/eval_perplexity.py \
 ## Roadmap
 
 - [ ] Fused Metal kernel for 4-bit dequant + GEMV (~+30% decode speed)
-- [ ] Per-channel key centering & 1-bit QJL inner-product residual (needed for low perplexity drift on models with large static `k_proj.bias` such as Qwen2.5 Layer 0)
+- [x] Per-channel key centering in `TurboQuantKVCache` (eliminates Layer-0 static `k_proj.bias` perplexity blowup on Qwen2.5)
+- [ ] 1-bit QJL inner-product residual for further 3-bit KV perplexity reduction
 - [ ] 2-bit weights with 2+2 residual mode
 - [ ] Persistent disk-backed KV cache for very long contexts
 - [x] Sliding-window perplexity evaluation harness (`scripts/eval_perplexity.py` for WikiText-2 / local `.txt` corpora)
