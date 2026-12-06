@@ -110,8 +110,8 @@ python scripts/benchmark.py --quick
 
 | Test | Expected result |
 |------|----------------|
-| 4-bit weight SNR | ~28 dB |
-| 3-bit KV cache SNR | ~18 dB |
+| 4-bit weight SNR (Gaussian Lloyd-Max) | ~20.2 dB (measured: 20.27 dB) |
+| 3-bit KV cache SNR (Gaussian Lloyd-Max) | ~14.6 dB (measured: 14.71 dB) |
 | Hadamard kurtosis reduction | 3.0 → 0.2 |
 | 14B generation (TQ KV) | ~10.8 tok/s (M4 16GB) |
 | 9B Qwen3.5 generation (TQ KV) | ~15.4 tok/s (M4 16GB) |

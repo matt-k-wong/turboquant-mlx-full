@@ -5,7 +5,8 @@ from turboquant_mlx_full.quantize_weights import turboquant_quantize, turboquant
 def snr(orig, rec):
     return 10*math.log10(np.mean(orig**2) / (np.mean((orig-rec)**2)+1e-18))
 
-@pytest.mark.parametrize("bits,min_snr", [(4, 25.0), (3, 18.0)])
+# Theoretical Lloyd-Max SQNR for i.i.d. N(0,1) is 20.22 dB (4-bit) and 14.62 dB (3-bit).
+@pytest.mark.parametrize("bits,min_snr", [(4, 19.5), (3, 14.0)])
 def test_snr(bits, min_snr):
     W = mx.array(np.random.default_rng(0).normal(0, 0.05, (128, 256)).astype(np.float32))
     tq = turboquant_quantize(W, bits=bits, group_size=64)
