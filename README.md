@@ -117,6 +117,27 @@ python scripts/benchmark.py --quick
 | 9B Qwen3.5 generation (TQ KV) | ~15.4 tok/s (M4 16GB) |
 | Memory saving vs mlx 4-bit | ~1-4 GB depending on model |
 
+### Perplexity evaluation
+
+Measure sliding-window perplexity on WikiText-2 (requires `pip install datasets`) or any local `.txt` corpus, comparing standard MLX against TurboQuant KV cache and/or weights and exporting structured JSON + Markdown summaries:
+
+```bash
+# Standard MLX vs. TurboQuant 3-bit KV cache on WikiText-2 test
+python scripts/eval_perplexity.py \
+    --model mlx-community/Qwen2.5-14B-Instruct-4bit \
+    --kv-bits 3 \
+    --window-size 1024 --stride 512 \
+    --output-json results/ppl_qwen14b.json \
+    --output-md results/ppl_qwen14b.md
+
+# Standard MLX vs. offline-quantised TurboQuant weights + 3-bit KV on a local corpus
+python scripts/eval_perplexity.py \
+    --model mlx-community/Qwen2.5-14B-Instruct-4bit \
+    --tq-model ~/tq_models/Qwen2.5-14B-tq4bit \
+    --kv-bits 3 \
+    --dataset path/to/corpus.txt
+```
+
 ---
 
 ## Supported models
@@ -136,7 +157,7 @@ python scripts/benchmark.py --quick
 - [ ] Fused Metal kernel for 4-bit dequant + GEMV (~+30% decode speed)
 - [ ] 2-bit weights with 2+2 residual mode
 - [ ] Persistent disk-backed KV cache for very long contexts
-- [ ] Automated perplexity benchmarks (WikiText-2, C4)
+- [x] Sliding-window perplexity evaluation harness (`scripts/eval_perplexity.py` for WikiText-2 / local `.txt` corpora)
 
 ---
 

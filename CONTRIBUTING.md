@@ -12,7 +12,7 @@ pytest
 ## Areas
 
 - **Correctness**: Better Lloyd-Max levels, improved Hadamard
-- **Performance**: Hand-written Metal kernels (see `metal_kernels/README.md`)
+- **Performance**: Hand-written Metal kernels (fused 4-bit/3-bit dequant + GEMV; see Roadmap in `README.md`)
 - **Models**: Qwen3, Mistral, LLaMA, Gemma testing
 - **Benchmarks**: Perplexity on standard corpora (WikiText, C4)
 
