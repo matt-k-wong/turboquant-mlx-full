@@ -17,7 +17,7 @@ Designed to reduce memory footprint for 9B–32B models on 16 GB Apple Silicon M
 
 ## What is this?
 
-**turboquant-mlx-full** brings [TurboQuant](https://arxiv.org/abs/2406.04723) to Apple
+**turboquant-mlx-full** brings [TurboQuant](https://arxiv.org/abs/2504.19874) to Apple
 Silicon via [MLX](https://github.com/ml-explore/mlx), covering **both** model weights
 and the KV cache. This is the first open-source project to implement both natively in MLX.
 
@@ -142,7 +142,7 @@ python scripts/benchmark.py --quick
 
 ## References
 
-- Ma et al., "TurboQuant: Post-Training Quantization Using Random Orthogonal Matrices", 2024
+- Zandieh et al., ["TurboQuant: Online Vector Quantization with Near-optimal Distortion Rate"](https://arxiv.org/abs/2504.19874), 2025
 - [arozanov/turboquant-mlx](https://github.com/arozanov/turboquant-mlx) — KV cache reference
 - [cksac/turboquant-model](https://github.com/cksac/turboquant-model) — weight algorithm reference
 - [ml-explore/mlx](https://github.com/ml-explore/mlx) and [mlx-lm](https://github.com/ml-explore/mlx-lm)
