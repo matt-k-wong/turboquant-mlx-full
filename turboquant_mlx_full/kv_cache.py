@@ -24,7 +24,7 @@ import numpy as np
 import mlx.core as mx
 
 from turboquant_mlx_full.hadamard import (
-    hadamard_transform_chunked, inverse_randomised_hadamard, _largest_pow2_factor,
+    randomised_hadamard, inverse_randomised_hadamard, _largest_pow2_factor,
 )
 from turboquant_mlx_full.quant_levels import get_lloyd_max_levels
 from turboquant_mlx_full.packing import pack_3bit, unpack_3bit, pack_4bit, unpack_4bit
@@ -47,7 +47,9 @@ class TurboQuantKVCache:
                  bits: int = 3, group_size: int = 32, layer_idx: int = 0) -> None:
         self.head_dim   = head_dim
         self.n_kv_heads = n_kv_heads
-        self.bits       = bits
+        # Named kv_bits (not bits) so mlx_lm's scaled_dot_product_attention does not
+        # misroute dequantised K/V tensors into quantized_scaled_dot_product_attention.
+        self.kv_bits    = bits
         self.group_size = group_size
         self.layer_idx  = layer_idx
 
@@ -76,18 +78,18 @@ class TurboQuantKVCache:
         for h in range(H):
             seed = hash((self.layer_idx, int(is_key), h)) & 0x7FFF_FFFF
             x_h = mx.array(x_f32[:, h, :, :])
-            x_rot_h, _ = hadamard_transform_chunked(x_h, self._block_sz)
+            x_rot_h, _ = randomised_hadamard(x_h, seed=seed, block_size=self._block_sz)
             mx.eval(x_rot_h)
             x_rot[:, h, :, :] = np.array(x_rot_h)
 
         std   = np.maximum(np.std(x_rot, axis=-1, keepdims=True), 1e-8)
         x_norm = x_rot / std
-        centroids_np = get_lloyd_max_levels(self.bits)
+        centroids_np = get_lloyd_max_levels(self.kv_bits)
         diffs = x_norm[..., np.newaxis] - centroids_np
         codes = np.argmin(np.abs(diffs), axis=-1).astype(np.uint8)
         flat  = codes.reshape(B * H * T, D)
 
-        if self.bits == 4:
+        if self.kv_bits == 4:
             if D % 2 != 0:
                 flat = np.concatenate([flat, np.zeros((B*H*T,1), dtype=np.uint8)], axis=1)
             packed_flat = pack_4bit(flat)
@@ -101,7 +103,7 @@ class TurboQuantKVCache:
         """Reconstruct fp16 KV tensor from packed codes + scales."""
         B, H, T, _ = packed.shape
         flat = packed.reshape(B * H * T, -1)
-        if self.bits == 4:
+        if self.kv_bits == 4:
             codes_np = unpack_4bit(flat, head_dim)
         else:
             codes_np = unpack_3bit(flat, head_dim)

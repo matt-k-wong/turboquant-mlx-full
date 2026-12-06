@@ -155,6 +155,7 @@ python scripts/eval_perplexity.py \
 ## Roadmap
 
 - [ ] Fused Metal kernel for 4-bit dequant + GEMV (~+30% decode speed)
+- [ ] Per-channel key centering & 1-bit QJL inner-product residual (needed for low perplexity drift on models with large static `k_proj.bias` such as Qwen2.5 Layer 0)
 - [ ] 2-bit weights with 2+2 residual mode
 - [ ] Persistent disk-backed KV cache for very long contexts
 - [x] Sliding-window perplexity evaluation harness (`scripts/eval_perplexity.py` for WikiText-2 / local `.txt` corpora)
